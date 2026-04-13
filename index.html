@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worksheet 专属切图小助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen p-8">
+    <div id="app" class="max-w-4xl mx-auto space-y-6">
+        
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <h1 class="text-2xl font-bold text-blue-600 mb-2">✂️ 课本连环画切图助手</h1>
+            <p class="text-slate-500 text-sm">专为 Worksheet 知识清单打造。上传大图，一键等分切割，直接下载！</p>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+            <div class="w-full">
+                <label class="block text-sm font-medium text-slate-600 mb-2">1. 上传连环画大图</label>
+                <input type="file" accept="image/*" @change="handleUpload" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+            </div>
+            
+            <div class="flex gap-4 w-full">
+                <div class="flex-1">
+                    <label class="block text-sm font-medium text-slate-600 mb-2">行数 (横排)</label>
+                    <input v-model.number="rows" type="number" min="1" class="w-full border border-slate-300 rounded-md px-3 py-2 outline-none focus:border-blue-400">
+                </div>
+                <div class="flex-1">
+                    <label class="block text-sm font-medium text-slate-600 mb-2">列数 (竖列)</label>
+                    <input v-model.number="cols" type="number" min="1" class="w-full border border-slate-300 rounded-md px-3 py-2 outline-none focus:border-blue-400">
+                </div>
+            </div>
+
+            <button @click="splitImage" :disabled="!sourceImg" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold rounded-lg shadow transition">
+                2. 一键切割图片
+            </button>
+        </div>
+
+        <div v-if="slices.length > 0" class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="font-bold text-lg text-slate-700 flex items-center">
+                <span class="w-2 h-6 bg-emerald-400 mr-2 block rounded"></span>
+                3. 切割结果 (点击单张下载)
+            </h2>
+            <div class="grid gap-4" :style="`grid-template-columns: repeat(${cols}, minmax(0, 1fr));`">
+                <div v-for="(slice, index) in slices" :key="index" class="relative group border-2 border-dashed border-slate-200 rounded-lg p-2 hover:border-blue-400 transition bg-slate-50">
+                    <img :src="slice.url" class="w-full h-auto object-contain rounded">
+                    <div class="absolute inset-0 bg-blue-900/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center backdrop-blur-sm">
+                        <button @click="downloadImage(slice.url, index + 1)" class="px-4 py-2 bg-white text-blue-600 font-bold rounded shadow-lg hover:bg-blue-50 transform hover:scale-105 transition">
+                            ⬇️ 下载片段 {{ index + 1 }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const { createApp, ref } = Vue;
+
+        createApp({
+            setup() {
+                // 默认设置：针对你发的那张图，正好是 3行 2列
+                const rows = ref(3);
+                const cols = ref(2);
+                const sourceImg = ref(null);
+                const slices = ref([]);
+
+                const handleUpload = (e) => {
+                    const file = e.target.files[0];
+                    if(!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        sourceImg.value = event.target.result;
+                        slices.value = []; // 重新上传时清空旧结果
+                    };
+                    reader.readAsDataURL(file);
+                };
+
+                const splitImage = () => {
+                    if (!sourceImg.value) return;
+                    
+                    const img = new Image();
+                    img.onload = () => {
+                        slices.value = [];
+                        const sliceWidth = img.width / cols.value;
+                        const sliceHeight = img.height / rows.value;
+
+                        // 利用 Canvas API 进行精准像素切割
+                        for (let r = 0; r < rows.value; r++) {
+                            for (let c = 0; c < cols.value; c++) {
+                                const canvas = document.createElement('canvas');
+                                canvas.width = sliceWidth;
+                                canvas.height = sliceHeight;
+                                const ctx = canvas.getContext('2d');
+                                
+                                ctx.drawImage(
+                                    img,
+                                    c * sliceWidth, r * sliceHeight, sliceWidth, sliceHeight, // 截取源图片的区域
+                                    0, 0, sliceWidth, sliceHeight // 绘制到新画布的位置
+                                );
+                                
+                                slices.value.push({
+                                    url: canvas.toDataURL('image/png')
+                                });
+                            }
+                        }
+                    };
+                    img.src = sourceImg.value;
+                };
+
+                const downloadImage = (url, index) => {
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `PowerUp_Pic_${index}.png`;
+                    a.click();
+                };
+
+                return { rows, cols, sourceImg, slices, handleUpload, splitImage, downloadImage };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
